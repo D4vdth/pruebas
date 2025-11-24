@@ -1,6 +1,4 @@
-# Historial de Usuario (monorepo)
-
-Este proyecto tiene dos apps: una API en Node y un frontend en React. Además trae pruebas end‑to‑end con Cypress
+# Notas
 
 ## Estructura
 - `apps/backend` API Express
