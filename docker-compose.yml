@@ -1,0 +1,58 @@
+services:
+  backend:
+    build: ./apps/backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - DATABASE_URL=postgres://postgres:postgres@db:5432/history
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["/bin/sh","-c"]
+    command: ["until pg_isready -h db -U postgres -d history; do sleep 1; done; npm run start"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:3000/health || exit 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  frontend:
+    build: ./apps/frontend
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:3000
+    depends_on:
+      - backend
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=history
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d
+      - dbdata_v2:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d history || exit 1"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+  cypress:
+    image: cypress/included:13.9.0
+    working_dir: /e2e
+    environment:
+      - CYPRESS_BASE_URL=http://backend:3000
+    volumes:
+      - ./:/e2e
+    depends_on:
+      - backend
+    entrypoint: ["/bin/sh","-c"]
+    command: ["node -e \"const http=require('http');function c(){http.get('http://backend:3000/health',r=>{if(r.statusCode===200)process.exit(0);else setTimeout(c,1000)}).on('error',()=>setTimeout(c,1000));}c();\" && cypress run"]
+volumes:
+  dbdata_v2:
